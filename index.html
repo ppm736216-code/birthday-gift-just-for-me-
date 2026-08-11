@@ -1,0 +1,624 @@
+<!DOCTYPE html>
+<html lang="en" dir="ltr">
+<head><meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>A Secret Surprise 🔒🌟</title>
+    <!-- مكتبة الألعاب النارية والعملات -->
+    <script src="https://cdn.jsdelivr.net/npm/canvas-confetti@1.6.0/dist/confetti.browser.min.js"></script>
+
+    <style>
+        :root {
+            --bg-dark: #050505;
+            --accent-gold: #ffd700;
+            --accent-glow: rgba(255, 255, 255, 0.4);
+            --card-glass: rgba(15, 15, 25, 0.7);
+            --text-main: #f8fafc;
+        }
+
+        * {
+            box-sizing: border-box; margin: 0; padding: 0;
+            font-family: 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;
+            -webkit-tap-highlight-color: transparent;
+        }
+
+        body {
+            background-color: var(--bg-dark); color: var(--text-main);
+            min-height: 100vh; display: flex;
+            justify-content: center; align-items: center;
+            overflow: hidden;
+        }
+
+        /* --- خلفية النجوم الذكية --- */
+        #star-canvas {
+            position: fixed; top: 0; left: 0;
+            width: 100vw; height: 100vh; z-index: -2; pointer-events: none;
+        }
+
+        /* --- خلفية الفيديو الضبابية --- */
+        #bg-video {
+            position: fixed; top: 50%; left: 50%;
+            min-width: 100vw; min-height: 100vh;
+            transform: translate(-50%, -50%);
+            z-index: -1; filter: blur(15px) brightness(0.3);
+            opacity: 0; transition: opacity 2.5s ease-in-out;
+            pointer-events: none;
+        }
+        #bg-video.show { opacity: 1; }
+
+        .container {
+            width: 100%; max-width: 600px; padding: 20px;
+            position: relative; z-index: 10;
+        }
+
+        .screen {
+            display: none; flex-direction: column;
+            align-items: center; text-align: center;
+            width: 100%; opacity: 0; transition: opacity 0.8s ease;
+        }
+        .screen.active { display: flex; opacity: 1; }
+
+        /* ================= 1. واجهة كلمة السر ================= */
+        .lock-card {
+            background: var(--card-glass);
+            border: 1px solid rgba(255, 215, 0, 0.15);
+            backdrop-filter: blur(20px); border-radius: 30px;
+            padding: 50px 30px; width: 100%;
+            box-shadow: 0 30px 60px rgba(0,0,0,0.8);
+        }
+
+        .fancy-input-container {
+            position: relative; width: 100%; margin: 40px 0 30px 0;
+        }
+        
+        .fancy-input {
+            width: 100%; padding: 15px 10px; background: transparent; border: none;
+            border-bottom: 2px solid rgba(255, 255, 255, 0.2);
+            color: white; font-size: 1.2rem; text-align: center; outline: none; transition: 0.3s;
+        }
+        
+        .fancy-label {
+            position: absolute; top: 15px; left: 50%;
+            transform: translateX(-50%); font-size: 1.1rem;
+            color: rgba(255, 255, 255, 0.5); pointer-events: none; transition: 0.3s ease-out;
+        }
+
+        .fancy-input:focus ~ .fancy-label,
+        .fancy-input:not(:placeholder-shown) ~ .fancy-label {
+            top: -15px; font-size: 0.85rem; color: var(--accent-gold);
+        }
+
+        .fancy-input:focus {
+            border-bottom: 2px solid var(--accent-gold);
+            box-shadow: 0 10px 15px -10px var(--accent-gold);
+        }
+
+        .btn {
+            background: linear-gradient(135deg, #FFDF00, #D4AF37);
+            color: #111; border: none; padding: 16px 50px;
+            font-size: 1.1rem; font-weight: 800; border-radius: 40px; cursor: pointer;
+            box-shadow: 0 10px 25px rgba(212, 175, 55, 0.5); transition: all 0.3s; text-transform: uppercase;
+        }
+        .btn:hover { box-shadow: 0 15px 30px rgba(212, 175, 55, 0.7); transform: translateY(-2px); }
+        .error-msg { color: #ff4757; font-size: 0.95rem; margin-top: 15px; display: none; }
+
+        /* ================= 2. صفحة العد التنازلي الجمالية ================= */
+        .countdown-card {
+            background: var(--card-glass);
+            border: 1px solid rgba(255, 255, 255, 0.1);
+            backdrop-filter: blur(20px); border-radius: 30px;
+            padding: 40px 20px; width: 100%;
+            box-shadow: 0 30px 60px rgba(0,0,0,0.8);
+        }
+
+        .timer-grid {
+            display: grid; grid-template-columns: repeat(4, 1fr);
+            gap: 12px; width: 100%; margin-top: 30px;
+        }
+
+        .time-box {
+            background: rgba(255, 255, 255, 0.05);
+            border: 1px solid rgba(255, 215, 0, 0.2);
+            border-radius: 16px; padding: 15px 5px;
+            box-shadow: 0 0 15px rgba(255, 215, 0, 0.1);
+        }
+
+        .time-box .num {
+            font-size: 1.8rem; font-weight: bold; color: var(--accent-gold); display: block;
+        }
+
+        .time-box .label {
+            font-size: 0.8rem; opacity: 0.8; margin-top: 5px; text-transform: uppercase;
+        }
+
+        /* ================= 3. صندوق الكنز ================= */
+        .chest-wrapper {
+            cursor: pointer; position: relative; width: 180px; height: 180px;
+            margin: 0 auto; display: flex; justify-content: center; align-items: center;
+        }
+        .chest-svg { width: 100%; height: 100%; overflow: visible; }
+        #chest-lid {
+            transform-origin: center 100px;
+            transition: transform 0.6s cubic-bezier(0.34, 1.56, 0.64, 1);
+        }
+        #chest-glow { opacity: 0; transition: opacity 0.5s ease; }
+
+        .chest-wrapper.step-1 { animation: shake 0.5s ease-in-out; }
+        .chest-wrapper.step-1 #chest-lid { transform: translateY(-10px) rotate(-5deg); }
+        .chest-wrapper.step-1 #chest-glow { opacity: 0.5; }
+        
+        .chest-wrapper.step-2 #chest-lid { transform: translateY(-40px) rotate(-20deg) scale(1.05); opacity: 0.8; }
+        .chest-wrapper.step-2 #chest-glow { opacity: 1; filter: blur(15px); }
+
+        .chest-hint {
+            margin-top: 30px; font-size: 1.2rem; color: var(--accent-gold);
+            letter-spacing: 3px; text-transform: uppercase; font-weight: bold;
+            animation: pulse-hint 2s infinite;
+        }
+
+        /* ================= 4. الظرف البريدي والرسالة والمهرجان ================= */
+        #mainScreen {
+            position: fixed; top: 0; left: 0; right: 0; bottom: 0;
+            width: 100vw; height: 100vh; overflow-y: auto; overflow-x: hidden;
+            padding: 50px 20px; align-items: center; justify-content: center;
+        }
+
+        /* تصميم الظرف البريدي المغلق قبل الضغط */
+        .envelope-container {
+    width: 100%; max-width: 450px; height: 300px;
+    background: linear-gradient(135deg, #0b2545, #134074), 
+                url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='140' height='50' viewBox='0 0 140 50'%3E%3Cpath d='M0 35 C 35 10, 35 50, 70 35 C 105 20, 105 60, 140 35 L 140 50 L 0 50 Z' fill='rgba(255, 255, 255, 0.08)'/%3E%3C/svg%3E");
+    border-radius: 15px; position: relative; cursor: pointer;
+    box-shadow: 0 20px 50px rgba(0,0,0,0.7), 0 0 35px rgba(135, 206, 250, 0.35);
+    display: flex; justify-content: center; align-items: center;
+    transition: transform 0.5s cubic-bezier(0.34, 1.56, 0.64, 1), opacity 0.5s;
+    animation: breathing 4s infinite alternate ease-in-out;
+    border: 1px solid rgba(135, 206, 250, 0.3);
+}
+
+.envelope-flap {
+    position: absolute; top: 0; left: 0; width: 0; height: 0;
+    border-left: 225px solid transparent;
+    border-right: 225px solid transparent;
+    border-top: 150px solid #081b33;
+    transform-origin: top;
+    transition: transform 0.6s ease;
+}
+        .envelope-text {
+            color: #3e2723; font-weight: bold; font-size: 1.5rem; z-index: 5;
+            letter-spacing: 2px; text-shadow: 0 1px 2px rgba(255,255,255,0.5);
+        }
+
+        /* رسالة العيد ميلاد بعد فتح الظرف */
+        .message-wrapper {
+            position: relative; width: 100%; max-width: 650px;
+            margin: 40px auto; display: none; opacity: 0;
+            transform: scale(0.8); transition: all 0.8s cubic-bezier(0.34, 1.56, 0.64, 1);
+        }
+        .message-wrapper.show {
+            display: block; opacity: 1; transform: scale(1);
+        }
+
+        .message-glass {
+    background: linear-gradient(135deg, rgba(11, 27, 61, 0.92), rgba(26, 75, 135, 0.88)), 
+                url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='140' height='50' viewBox='0 0 140 50'%3E%3Cpath d='M0 35 C 35 10, 35 50, 70 35 C 105 20, 105 60, 140 35 L 140 50 L 0 50 Z' fill='rgba(255, 255, 255, 0.06)'/%3E%3C/svg%3E");
+    border: 1px solid rgba(100, 200, 255, 0.35);
+    backdrop-filter: blur(20px);
+    border-radius: 24px;
+    padding: 40px;
+    text-align: center;
+    /* ظل أبيض متوهج مع لمسة أزرق سماوي خفيفة تتماشى مع الخلفية الجديدة */
+    box-shadow: 0 0 50px rgba(135, 206, 250, 0.35), 0 20px 40px rgba(0,0,0,0.8);
+    animation: breathing 4s infinite alternate ease-in-out;
+    position: relative;
+    z-index: 20;
+}
+
+        .message-title {
+            color: var(--accent-gold); font-size: 2.5rem;
+            margin-bottom: 25px; text-shadow: 0 0 20px rgba(255, 215, 0, 0.6);
+        }
+
+        .french-msg {
+            font-size: 1.15rem; line-height: 1.8; font-style: italic;
+            text-align: justify; color: #f1f5f9; text-shadow: 1px 1px 3px rgba(0,0,0,0.8);
+        }
+
+        /* الصور المحيطة مع ظل أبيض متوهج */
+        .decor-img {
+            position: absolute; width: 100px; height: 100px;
+            object-fit: cover; border-radius: 12px;
+            /* ظل أبيض متوهج لكل صورة */
+            box-shadow: 0 0 25px rgba(255, 255, 255, 0.6), 0 15px 25px rgba(0,0,0,0.8);
+            border: 2px solid rgba(255, 255, 255, 0.3);
+            cursor: pointer; z-index: 30;
+            transition: transform 0.4s ease, filter 0.4s ease, box-shadow 0.4s ease;
+        }
+
+        .decor-img:hover {
+            transform: scale(1.15) rotate(0deg) !important;
+            filter: brightness(1.2); box-shadow: 0 0 35px rgba(255, 255, 255, 0.9);
+        }
+
+        .img-1 { top: -45px; left: -25px; transform: rotate(-12deg); }
+        .img-2 { top: -35px; right: -30px; transform: rotate(15deg); }
+        .img-3 { bottom: -50px; right: 20px; transform: rotate(-8deg); }
+
+        @media (max-width: 600px) {
+            .message-glass { padding: 30px 20px; }
+            .decor-img { width: 80px; height: 80px; }
+            .img-1 { top: -35px; left: -5px; }
+            .img-2 { top: -25px; right: -5px; }
+            .img-3 { bottom: -35px; right: 10px; }
+            .chest-wrapper { width: 150px; height: 150px; }
+            .envelope-container { height: 220px; }
+            .envelope-flap { border-left-width: 175px; border-right-width: 175px; border-top-width: 110px; }
+        }
+
+        /* ================= 5. عارض الصور المنفرد (Lightbox) ================= */
+        .lightbox {
+            position: fixed; top: 0; left: 0; width: 100vw; height: 100vh;
+            background: rgba(0, 0, 0, 0.9); z-index: 9999;
+            display: flex; justify-content: center; align-items: center;
+            opacity: 0; pointer-events: none; transition: opacity 0.4s ease;
+        }
+        .lightbox.active { opacity: 1; pointer-events: all; cursor: zoom-out; }
+        .lightbox img {
+            max-width: 90%; max-height: 85%; border-radius: 15px;
+            box-shadow: 0 0 50px rgba(255, 255, 255, 0.5);
+            transform: scale(0.8); transition: transform 0.4s cubic-bezier(0.34, 1.56, 0.64, 1);
+        }
+        .lightbox.active img { transform: scale(1); }
+        
+        .close-btn {
+            position: absolute; top: 20px; right: 30px;
+            color: white; font-size: 2.5rem; font-weight: bold; cursor: pointer;
+        }
+
+        /* Animations */
+        @keyframes breathing {
+            0% { transform: translateY(0); }
+            100% { transform: translateY(-8px); }
+        }
+        @keyframes pulse-hint {
+            0%, 100% { opacity: 0.6; transform: scale(1); }
+            50% { opacity: 1; transform: scale(1.05); text-shadow: 0 0 10px #FFD700; }
+        }
+        @keyframes shake {
+            0%, 100% { transform: translateX(0); }
+            25% { transform: translateX(-5px) rotate(-2deg); }
+            75% { transform: translateX(5px) rotate(2deg); }
+        }
+    </style>
+</head>
+<body>
+
+    <!-- موسيقى تلقائية وفيديو كخلفية -->
+    <audio id="bg-audio" loop><source src="secret-audio.mp3" type="audio/mpeg"></audio>
+    <video id="bg-video" loop muted playsinline><source src="secret-video.mp4" type="video/mp4"></video>
+
+    <!-- خلفية النجوم -->
+    <canvas id="star-canvas"></canvas>
+
+    <!-- عارض الصور المكبرة -->
+    <div class="lightbox" id="lightbox" onclick="closeLightbox()">
+        <span class="close-btn">&times;</span>
+        <img id="lightbox-img" src="" alt="Full view">
+    </div>
+
+    <div class="container" id="app-container">
+        
+        <!-- 1. شاشة القفل -->
+        <div class="screen active" id="lockScreen">
+            <div class="lock-card">
+                <div style="font-size: 3rem; margin-bottom: 10px;">🌌</div>
+                <h2 style="font-size: 1.8rem; text-transform: uppercase; letter-spacing: 2px;">Restricted Area</h2>
+                
+                <div class="fancy-input-container">
+                    <input type="password" id="passInput" class="fancy-input" placeholder=" ">
+                    <label class="fancy-label">Enter Secret Code</label>
+                </div>
+                
+                <button class="btn" onclick="verifyPassword()">Unlock ✨</button>
+                <div class="error-msg" id="errorText">Incorrect code, please try again! ❌</div>
+            </div>
+        </div>
+
+        <!-- 2. شاشة العد التنازلي الجمالية (التي تم استرجاعها وتطويرها) -->
+        <div class="screen" id="countdownScreen">
+            <div class="countdown-card">
+                <div style="font-size: 3.5rem; margin-bottom: 10px;">⏳</div>
+                <h2 style="color: var(--accent-gold);">The Magic is Sealed</h2>
+                <p style="opacity: 0.8; font-size: 0.95rem; margin-top: 5px;">Waiting for your birthday to arrive...</p>
+
+                <div class="timer-grid">
+                    <div class="time-box"><span class="num" id="days">00</span><span class="label">Days</span></div>
+                    <div class="time-box"><span class="num" id="hours">00</span><span class="label">Hours</span></div>
+                    <div class="time-box"><span class="num" id="minutes">00</span><span class="label">Mins</span></div>
+                    <div class="time-box"><span class="num" id="seconds">00</span><span class="label">Secs</span></div>
+                </div>
+            </div>
+        </div>
+
+        <!-- 3. شاشة صندوق الكنز -->
+        <div class="screen" id="chestScreen">
+            <div class="chest-wrapper" id="chest" onclick="openTreasure()">
+                <svg class="chest-svg" viewBox="0 0 200 200">
+                    <circle id="chest-glow" cx="100" cy="120" r="40" fill="#FFD700" />
+                    <path d="M 30 110 L 170 110 L 160 170 C 160 175 150 180 140 180 L 60 180 C 50 180 40 175 40 170 Z" fill="#654321" stroke="#DAA520" stroke-width="4" stroke-linejoin="round"/>
+                    <path d="M 30 110 L 170 110" stroke="#DAA520" stroke-width="8"/>
+                    <line x1="70" y1="110" x2="70" y2="180" stroke="#3E2723" stroke-width="6"/>
+                    <line x1="130" y1="110" x2="130" y2="180" stroke="#3E2723" stroke-width="6"/>
+                    <g id="chest-lid">
+                        <path d="M 30 110 C 30 50, 170 50, 170 110 Z" fill="#8B5A2B" stroke="#DAA520" stroke-width="4"/>
+                        <path d="M 70 110 C 70 70, 130 70, 130 110" fill="none" stroke="#3E2723" stroke-width="6"/>
+                        <rect x="90" y="95" width="20" height="25" rx="4" fill="#FFD700" stroke="#B8860B" stroke-width="2"/>
+                        <circle cx="100" cy="108" r="3" fill="#333"/>
+                    </g>
+                </svg>
+            </div>
+            <div class="chest-hint">Tap the Treasure</div>
+        </div>
+    </div>
+
+    <!-- 4. شاشة الاحتفال الرئيسية (الظرف والرسالة والصور) -->
+    <div class="screen" id="mainScreen">
+        <!-- شكل الظرف البريدي -->
+        <div class="envelope-container" id="envelope" onclick="openEnvelope()">
+            <div class="envelope-flap" id="envelopeFlap"></div>
+            <div class="envelope-text"> </div>
+        </div>
+
+        <!-- محتوى الرسالة والصور (يظهر بعد فتح الظرف) -->
+        <div class="message-wrapper" id="messageWrapper">
+            <img src="images/photo1.jpg" class="decor-img img-1" onclick="openLightbox(this.src)">
+            <img src="images/photo2.jpg" class="decor-img img-2" onclick="openLightbox(this.src)">
+            <img src="images/photo3.jpg" class="decor-img img-3" onclick="openLightbox(this.src)">
+            
+            <div class="message-glass">
+                <h1 class="message-title">Happy Birthday! 🎉</h1>
+                <div class="french-msg">
+                    <p>Joyeux anniversaire. Je te souhaite une nouvelle année faite de sérénité et d'accomplissements.</p>
+                    <br>
+                    <p>En regardant le chemin que tu as parcouru ces derniers temps, je me dis que tu as toutes les raisons d'être fier de toi et de ce que tu as bâti. La vie nous épargne rarement, et comme nous en discutions : « aucun moment de bonheur n'a de vraie saveur sans la brûlure de l'épreuve ». C'est précisément cette amertume préalable qui donne aujourd'hui à ton aboutissement toute sa substance.</p>
+                    <br>
+                    <p>Les frictions et les aléas du quotidien font partie du décor ; l'essentiel est de ne pas leur laisser le pouvoir d'altérer ta quiétude. Il s'agit simplement de rendre grâce à Dieu pour le chemin accompli, de laisser glisser le superflu, et de choisir de vivre pleinement, apaisé.</p>
+                    <br>
+                    <p>Rend grâce pour chaque étape, et poursuis ta route avec assurance.</p>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        // 1. نظام النجوم التفاعلية
+        const canvas = document.getElementById('star-canvas');
+        const ctx = canvas.getContext('2d');
+        let particles = [];
+        let mouse = { x: null, y: null, radius: 120 };
+
+        function initCanvas() {
+            canvas.width = window.innerWidth; canvas.height = window.innerHeight;
+            particles = [];
+            for(let i=0; i< (canvas.width * canvas.height)/9000; i++) {
+                particles.push({
+                    x: Math.random() * canvas.width, y: Math.random() * canvas.height,
+                    size: Math.random() * 2,
+                    vx: (Math.random() - 0.5) * 0.4, vy: (Math.random() - 0.5) * 0.4
+                });
+            }
+        }
+        window.addEventListener('resize', initCanvas);
+        window.addEventListener('mousemove', e => { mouse.x = e.x; mouse.y = e.y; });
+        window.addEventListener('touchmove', e => { mouse.x = e.touches[0].clientX; mouse.y = e.touches[0].clientY; });
+        window.addEventListener('mouseout', () => { mouse.x = null; mouse.y = null; });
+
+        function animateStars() {
+            ctx.clearRect(0, 0, canvas.width, canvas.height);
+            particles.forEach(p => {
+                p.x += p.vx; p.y += p.vy;
+                if(p.x < 0 || p.x > canvas.width) p.vx *= -1;
+                if(p.y < 0 || p.y > canvas.height) p.vy *= -1;
+
+                ctx.beginPath();
+                ctx.arc(p.x, p.y, p.size, 0, Math.PI * 2);
+                ctx.fillStyle = 'rgba(255,255,255,0.7)'; ctx.fill();
+
+                if(mouse.x != null) {
+                    let dx = mouse.x - p.x; let dy = mouse.y - p.y;
+                    let dist = Math.sqrt(dx*dx + dy*dy);
+                    if(dist < mouse.radius) {
+                        ctx.beginPath();
+                        ctx.strokeStyle = `rgba(255, 215, 0, ${1 - dist/mouse.radius})`;
+                        ctx.lineWidth = 1; ctx.moveTo(p.x, p.y); ctx.lineTo(mouse.x, mouse.y);
+                        ctx.stroke();
+                    }
+                }
+            });
+            requestAnimationFrame(animateStars);
+        }
+        initCanvas(); animateStars();
+
+        // 2. التحكم بالكلمات السرية والوقت
+        const PASS_NORMAL = "yes the pass is the password lol";
+        const PASS_BYPASS = "what do we have here2009yes";
+        const targetDate = new Date('2026-08-22T00:00:00+02:00').getTime();
+
+        function switchScreen(hideId, showId) {
+            document.getElementById(hideId).classList.remove('active');
+            setTimeout(() => {
+                if(hideId === 'chestScreen' || hideId === 'countdownScreen') {
+                    document.getElementById('app-container').style.display = 'none';
+                }
+                document.getElementById(showId).classList.add('active');
+            }, 500);
+        }
+
+        function verifyPassword() {
+            const input = document.getElementById('passInput').value.trim();
+            const error = document.getElementById('errorText');
+            if (input === PASS_NORMAL) { error.style.display = 'none'; checkDateFlow(); } 
+            else if (input === PASS_BYPASS) { error.style.display = 'none'; switchScreen('lockScreen', 'chestScreen'); } 
+            else { error.style.display = 'block'; }
+        }
+
+        document.getElementById("passInput").addEventListener("keypress", function(event) {
+            if (event.key === "Enter") verifyPassword();
+        });
+
+        function checkDateFlow() {
+            const now = new Date().getTime();
+            if (now >= targetDate) {
+                switchScreen('lockScreen', 'chestScreen');
+            } else {
+                switchScreen('lockScreen', 'countdownScreen');
+                startCountdown();
+            }
+        }
+
+        function startCountdown() {
+            function update() {
+                const now = new Date().getTime();
+                const diff = targetDate - now;
+
+                if (diff <= 0) {
+                    switchScreen('countdownScreen', 'chestScreen');
+                    return;
+                }
+
+                document.getElementById('days').innerText = String(Math.floor(diff / (1000 * 60 * 60 * 24))).padStart(2, '0');
+                document.getElementById('hours').innerText = String(Math.floor((diff % (1000 * 60 * 60 * 24)) / (1000 * 60 * 60))).padStart(2, '0');
+                document.getElementById('minutes').innerText = String(Math.floor((diff % (1000 * 60 * 60)) / (1000 * 60))).padStart(2, '0');
+                document.getElementById('seconds').innerText = String(Math.floor((diff % (1000 * 60)) / 1000)).padStart(2, '0');
+            }
+            update();
+            setInterval(update, 1000);
+        }
+
+        // 3. فتح الصندوق وانفجار الكنز
+        let isOpening = false;
+        function openTreasure() {
+            if(isOpening) return; isOpening = true;
+            const chest = document.getElementById('chest');
+            chest.classList.add('step-1');
+            
+            setTimeout(() => {
+                chest.classList.remove('step-1');
+                chest.classList.add('step-2');
+                shootGoldCoins();
+                
+                setTimeout(() => {
+                    switchScreen('chestScreen', 'mainScreen');
+                    document.getElementById('bg-video').classList.add('show');
+                    document.getElementById('bg-video').play().catch(()=>{});
+                    document.getElementById('bg-audio').play().catch(()=>{});
+                    festivalFireworks();
+                }, 1500);
+            }, 800);
+        }
+
+        function shootGoldCoins() {
+            const end = Date.now() + 1500;
+            (function frame() {
+                confetti({
+                    particleCount: 15, spread: 80, origin: { y: 0.7 },
+                    colors: ['#FFD700', '#DAA520', '#B8860B'], shapes: ['circle'], scalar: 1.2
+                });
+                if (Date.now() < end) requestAnimationFrame(frame);
+            }());
+        }
+
+        function festivalFireworks() {
+            const duration = 7 * 1000; const end = Date.now() + duration;
+            const interval = setInterval(function() {
+                if (Date.now() > end) return clearInterval(interval);
+                confetti({ particleCount: 20, spread: 120, origin: { x: Math.random(), y: Math.random() * 0.5 }, zIndex: 999 });
+            }, 300);
+        }
+
+        // 4. فتح الظرف البريدي للرسالة
+        function openEnvelope() {
+            const flap = document.getElementById('envelopeFlap');
+            const env = document.getElementById('envelope');
+            const msg = document.getElementById('messageWrapper');
+
+            flap.style.transform = 'rotateX(180deg)';
+            env.style.transform = 'scale(0.1) rotate(20deg)';
+            env.style.opacity = '0';
+
+            setTimeout(() => {
+                env.style.display = 'none';
+                msg.classList.add('show');
+            }, 400);
+        }
+
+        // 5. عارض الصور (Lightbox)
+        function openLightbox(src) {
+            document.getElementById('lightbox-img').src = src;
+            document.getElementById('lightbox').classList.add('active');
+        }
+        function closeLightbox() {
+            document.getElementById('lightbox').classList.remove('active');
+        }
+    </script>
+    <script>
+    (function() {
+        'use strict';
+
+        // 1. منع النقر بزر الماوس الأيمن
+        document.addEventListener('contextmenu', function(e) {
+            e.preventDefault();
+            return false;
+        });
+
+        // 2. منع اختصارات لوحة المفاتيح الخاصة بفحص الكود أو المطورين
+        document.addEventListener('keydown', function(e) {
+            // مفتاح F12
+            if (e.key === 'F12' || e.keyCode === 123) {
+                e.preventDefault();
+                return false;
+            }
+            // اختصارات Ctrl + Shift + (I, J, C) وأيضا Ctrl + U (عرض المصدر) أو Ctrl + S (حفظ)
+            if (e.ctrlKey && e.shiftKey && (e.key === 'I' || e.key === 'i' || e.key === 'J' || e.key === 'j' || e.key === 'C' || e.key === 'c')) {
+                e.preventDefault();
+                return false;
+            }
+            if (e.ctrlKey && (e.key === 'U' || e.key === 'u' || e.key === 'S' || e.key === 's')) {
+                e.preventDefault();
+                return false;
+            }
+        });
+
+        // 3. منع تظليل النصوص وسحب العناصر والصور
+        document.addEventListener('selectstart', function(e) {
+            e.preventDefault();
+        });
+        document.addEventListener('dragstart', function(e) {
+            e.preventDefault();
+        });
+
+        // 4. نظام كشف المطورين ومصيدة التخفي (Anti-Debugger)
+        const devtoolsCheck = function() {
+            const threshold = 160;
+            const widthThreshold = window.outerWidth - window.innerWidth > threshold;
+            const heightThreshold = window.outerHeight - window.innerHeight > threshold;
+            
+            if (widthThreshold || heightThreshold) {
+                // إذا تم اكتشاف فتح أدوات المطورين، يتم تشفير المحتوى أو إخفاؤه طارئاً
+                document.body.innerHTML = '<div style="background:#050505; color:#ff4757; height:100vh; display:flex; justify-content:center; align-items:center; font-size:1.5rem; font-family:sans-serif;">🔒 Secure Area - Access Restricted</div>';
+            }
+        };
+        setInterval(devtoolsCheck, 1000);
+
+        // مصيدة إضافية لفحص توقيت الأداء (Debugger Breakpoint Trap)
+        setInterval(function() {
+            const startTime = performance.now();
+            debugger;
+            const endTime = performance.now();
+            if (endTime - startTime > 100) {
+                document.body.innerHTML = '<div style="background:#050505; color:#ff4757; height:100vh; display:flex; justify-content:center; align-items:center; font-size:1.5rem; font-family:sans-serif;">🔒 Debugging Detected - Protected Area</div>';
+            }
+        }, 2000);
+    })();
+</script>
+</body>
+</html>
